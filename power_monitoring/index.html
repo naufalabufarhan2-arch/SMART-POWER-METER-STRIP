@@ -779,8 +779,8 @@
     // Cek anomali statistik Z-Score dari window history
     let zPower = 0;
     let zVoltage = 0;
-    const powers = series.map(d => d.power);
-    const voltages = series.map(d => d.voltage).filter(v => v > 0);
+    const powers = series.map(d => Number(d.power) || 0);
+    const voltages = series.map(d => Number(d.voltage) || 0).filter(v => v > 0);
 
     if (powers.length >= 5) {
       const meanP = powers.reduce((a, b) => a + b, 0) / powers.length;
@@ -848,7 +848,7 @@
     // Gunakan menit relatif dari titik pertama sebagai sumbu X
     const t0 = series[0].timestamp || Date.now();
     const xs = series.map((d, idx) => d.timestamp ? (d.timestamp - t0) / 60000 : idx * (2 / 60));
-    const ys = series.map(d => d.power);
+    const ys = series.map(d => Number(d.power) || 0);
 
     // Jika rentang waktu terlalu sempit (< 0.05 mnt), gunakan indeks langkah 2 detik
     const spanX = xs[n - 1] - xs[0];
@@ -1476,14 +1476,20 @@
   function updateUI(sensorIdx, data) {
     if (!data) return;
     
+    const vVal = Number(data.voltage) || 0;
+    const iVal = Number(data.current) || 0;
+    const pVal = Number(data.power) || 0;
+    const eVal = Number(data.energy) || 0;
+    const fVal = Number(data.frequency) || 0;
+
     sensorData[sensorIdx] = {
-      voltage: data.voltage || 0,
-      current: data.current || 0,
-      power: data.power || 0,
-      energy: data.energy || 0,
-      frequency: data.frequency || 0,
+      voltage: vVal,
+      current: iVal,
+      power: pVal,
+      energy: eVal,
+      frequency: fVal,
       relay: data.relay || 'ON',
-      cableStatus: data.cableStatus === true
+      cableStatus: data.cableStatus === true || data.cableStatus === 'true'
     };
     
     const now = new Date();
@@ -1495,11 +1501,11 @@
       time: timeStr,
       timestamp: now.getTime(),
       fullTime: fullTimeStr,
-      voltage: data.voltage || 0,
-      current: data.current || 0,
-      power: data.power || 0,
-      energy: data.energy || 0,
-      frequency: data.frequency || 0
+      voltage: vVal,
+      current: iVal,
+      power: pVal,
+      energy: eVal,
+      frequency: fVal
     });
     if (chartData[sensorIdx].length > 50) chartData[sensorIdx].shift();
     
@@ -1508,12 +1514,12 @@
       time: fullTimeStr,
       timestamp: now.getTime(),
       sensor: sensorIdx + 1,
-      voltage: data.voltage || 0,
-      current: data.current || 0,
-      power: data.power || 0,
-      energy: data.energy || 0,
-      frequency: data.frequency || 0,
-      cableStatus: data.cableStatus === true ? 'TERPASANG' : 'DICABUT',
+      voltage: vVal,
+      current: iVal,
+      power: pVal,
+      energy: eVal,
+      frequency: fVal,
+      cableStatus: sensorData[sensorIdx].cableStatus ? 'TERPASANG' : 'DICABUT',
       relayStatus: (data.relay || 'ON') === 'ON' ? 'ON' : 'OFF'
     });
     if (historyData[sensorIdx].length > 200) historyData[sensorIdx].pop();
@@ -1523,11 +1529,11 @@
     
     if (sensorIdx === activeSensor) {
       const elements = [
-        { id: 'val-voltage', value: data.voltage, decimals: 1, unit: 'V' },
-        { id: 'val-current', value: data.current, decimals: 2, unit: 'A' },
-        { id: 'val-power', value: data.power, decimals: 1, unit: 'W' },
-        { id: 'val-energy', value: data.energy, decimals: 3, unit: 'kWh' },
-        { id: 'val-frequency', value: data.frequency, decimals: 1, unit: 'Hz' }
+        { id: 'val-voltage', value: vVal, decimals: 1, unit: 'V' },
+        { id: 'val-current', value: iVal, decimals: 2, unit: 'A' },
+        { id: 'val-power', value: pVal, decimals: 1, unit: 'W' },
+        { id: 'val-energy', value: eVal, decimals: 3, unit: 'kWh' },
+        { id: 'val-frequency', value: fVal, decimals: 1, unit: 'Hz' }
       ];
       elements.forEach(el => {
         const element = document.getElementById(el.id);
@@ -1538,7 +1544,7 @@
         }
       });
       
-      document.getElementById('cableStatus').innerHTML = (data.cableStatus === true) ? 
+      document.getElementById('cableStatus').innerHTML = sensorData[sensorIdx].cableStatus ? 
         '<span class="cable-status cable-plugged">🔌 TERPASANG</span>' : 
         '<span class="cable-status cable-unplugged">❌ DICABUT</span>';
       
@@ -1650,11 +1656,16 @@
     const pageOrder = ['dashboard', 'comparison', 'history', 'ml'];
     const idx = pageOrder.indexOf(page);
     if (idx !== -1) document.querySelectorAll('.nav-item')[idx].classList.add('active');
-    if (page === 'comparison') updateComparisonChart();
+    if (page === 'comparison') {
+      updateComparisonChart();
+      if (comparisonChart) comparisonChart.resize();
+    }
     if (page === 'history') updateHistoryTable();
     if (page === 'ml') {
       runMLAnalysis(activeSensor);
       updateMLDisplay();
+      if (mlForecastChart) mlForecastChart.resize();
+      if (mlClusterChart) mlClusterChart.resize();
     }
   }
 
